@@ -52,7 +52,7 @@ class ApiTest {
 
     private String register() throws Exception {
 
-        String email = "sf_community_it_" + UUID.randomUUID() + "@example.test";
+        String email = "sf_art_it_" + UUID.randomUUID() + "@example.test";
         String password = UUID.randomUUID().toString().substring(0, 8);
         var form = Map.of("username", "Одинаковое имя", "password", password, "email", email);
         assertEquals(201, account("register", form).statusCode());
@@ -145,6 +145,22 @@ class ApiTest {
         assertEquals(204, send(other(path).DELETE()).statusCode());
     }
 
+    private void checkDetails(String resource) throws Exception {
+
+        var bytes = new java.io.ByteArrayOutputStream();
+        var image = new java.awt.image.BufferedImage(1280, 720, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        javax.imageio.ImageIO.write(image, "jpeg", bytes);
+        String payload = mapper.writeValueAsString(Map.of("title", TITLE, "description", "Первая\nВторая",
+                "thumbnail", bytes.toByteArray()));
+        String path = resource + "/details";
+        assertEquals(404, send(other(path).header("Content-Type", "application/json")
+                .PUT(BodyPublishers.ofString(payload))).statusCode());
+        assertEquals(204, send(request(path).header("X-StreamForge", "1")
+                .header("Content-Type", "application/json").PUT(BodyPublishers.ofString(payload))).statusCode());
+        assertEquals(200, send(request(resource + "/thumbnail")).statusCode());
+        assertEquals(404, send(other(resource + "/thumbnail")).statusCode());
+    }
+
     private void checkCommunity(String resource, String id) throws Exception {
 
         for (String action : List.of("VIEW", "VIEW", "LIKE", "LIKE", "SAVE", "REPOST")) {
@@ -192,17 +208,20 @@ class ApiTest {
                 assertFalse(new String(send(other(API)).body(), UTF_8).contains(id));
 
                 String resource = API + "/" + id;
+                checkDetails(resource);
                 assertEquals(409, send(other(resource + "/publish").header("X-Title", "Fake")
                         .POST(BodyPublishers.noBody())).statusCode());
                 assertEquals(204, send(request(resource + "/publish").header("X-Title", "Demo")
                         .header("X-StreamForge", "1").POST(BodyPublishers.noBody())).statusCode());
                 assertTrue(new String(send(other(API)).body(), UTF_8).contains(id));
                 assertEquals(200, send(other(path + "master.m3u8")).statusCode());
+                assertEquals(200, send(other(resource + "/thumbnail")).statusCode());
                 checkCommunity(resource, id);
                 assertEquals(409, send(other(resource).DELETE()).statusCode());
                 assertEquals(409, send(other(resource + "/hide").POST(BodyPublishers.noBody())).statusCode());
                 assertEquals(204, send(request(resource + "/hide").header("X-StreamForge", "1")
                         .POST(BodyPublishers.noBody())).statusCode());
+                assertEquals(404, send(other(resource + "/thumbnail")).statusCode());
                 assertEquals(404, send(other(resource + "/comments")).statusCode());
                 assertEquals(404, send(other(resource + "/actions/LIKE").PUT(BodyPublishers.noBody())).statusCode());
                 assertFalse(new String(send(other("/api/channels")).body(), UTF_8).contains(id));

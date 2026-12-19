@@ -98,3 +98,10 @@ CREATE OR REPLACE VIEW published_videos AS
     SELECT v.id, v.author FROM videos v JOIN accounts a ON a.username = v.author
     WHERE v.status = 'READY' AND v.shared_at IS NOT NULL AND NOT v.restricted AND NOT a.blocked;
 CREATE INDEX IF NOT EXISTS comment_replies ON comments(parent);
+
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS avatar bytea;
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS banner bytea;
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS art_version bigint NOT NULL DEFAULT 0;
+ALTER TABLE videos ADD COLUMN IF NOT EXISTS thumbnail bytea;
+ALTER TABLE videos ADD COLUMN IF NOT EXISTS description varchar(5000) NOT NULL DEFAULT '';
+ALTER TABLE videos ADD COLUMN IF NOT EXISTS cover_version bigint NOT NULL DEFAULT 0;

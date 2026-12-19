@@ -47,7 +47,7 @@ public class Security {
                         "default-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; " +
                         "frame-ancestors 'none'; base-uri 'none'; object-src 'none'")))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/", "/index.html", "/style.css", "/app.js", "/community.js", "/icon.svg",
+                        .requestMatchers("/", "/index.html", "/style.css", "/app.js", "/community.js", "/studio.js", "/studio.css", "/waves.svg", "/icon.svg",
                                 "/hls.min.js", "/api/register", "/api/login", "/error").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/mod/**").hasAnyRole("ADMIN", "MODERATOR")
@@ -81,6 +81,12 @@ public class Security {
 
             if (request.getRequestURI().matches("/api/(register|login)") &&
                     (request.getContentLengthLong() < 0 || request.getContentLengthLong() > 4096)) {
+                response.setStatus(413);
+                return;
+            }
+            if (request.getMethod().equals("PUT") &&
+                    (request.getContentLengthLong() < 0 || request.getContentLengthLong() > 6 * 1024 * 1024)
+                    && request.getRequestURI().matches("/api/(channels/me|videos/[^/]+/details)")) {
                 response.setStatus(413);
                 return;
             }

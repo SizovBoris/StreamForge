@@ -33,7 +33,8 @@ public class VideoRepository {
                     FROM video_actions JOIN accounts ON username = viewer
                     WHERE NOT blocked GROUP BY video_id
                 )
-                SELECT v.id, title, bytes, status, duration, qualities, v.created_at, shared_at, restricted,
+                SELECT v.id, title, description, cover_version, thumbnail IS NOT NULL AS has_thumbnail,
+                       bytes, status, duration, qualities, v.created_at, shared_at, restricted,
                        a.channel_name AS author, v.author AS channel, v.author = ? AS mine,
                        attempt, progress, error, coalesce(likes, 0) AS likes, coalesce(views, 0) AS views,
                        liked, saved, reposted,

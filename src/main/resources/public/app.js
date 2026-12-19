@@ -51,7 +51,15 @@ function render() {
         const author = video.author || "Демо";
         if (
             (filter !== "all" && group !== filter) ||
-            !(video.title + " " + author + " @" + channels.get(video.channel)?.handle)
+            !(
+                video.title +
+                " " +
+                video.description +
+                " " +
+                author +
+                " @" +
+                channels.get(video.channel)?.handle
+            )
                 .toLowerCase()
                 .includes(query)
         )
@@ -62,7 +70,8 @@ function render() {
         if (group === "ready") {
             const image = new Image();
             image.alt = "";
-            image.src = "/media/" + video.id + "/poster.jpg";
+            image.src = coverUrl(video);
+            image.loading = "lazy";
             thumb.replaceChildren(image);
         }
         const meta = element("div", "", "meta");
@@ -97,13 +106,21 @@ function render() {
         if (personal) {
             card.append(element("span", status, "badge " + group));
         } else {
+            const creator = channels.get(video.channel);
+            thumb.append(element("time", duration.split(" · ")[0]));
             meta.replaceChildren(
                 element("b", video.title),
+                element("small", author),
                 element(
                     "small",
-                    author + " · " + duration + video.views + " просм. · ♥ " + video.likes,
+                    video.views +
+                        " просм. · ♥ " +
+                        video.likes +
+                        " · " +
+                        new Date(video.shared_at).toLocaleDateString("ru"),
                 ),
             );
+            if (creator) meta.prepend(avatar(creator));
             if (video.via) meta.append(element("small", "↻ Репост · " + video.via, "via"));
         }
         card.onclick = () => watch(video);
@@ -135,9 +152,16 @@ async function refresh() {
         const snapshot = JSON.stringify([data, directory]);
         if (previous === snapshot) return;
         previous = snapshot;
+        const changedChannels =
+            JSON.stringify([...channels.values()]) !== JSON.stringify(directory.channels);
         videos = data;
         channels = new Map(directory.channels.map((c) => [c.id, c]));
         reposts = directory.reposts;
+        const mine = channels.get(me.id);
+        if (mine) {
+            $("#username").replaceChildren(avatar(mine));
+            $("#username").title = mine.name + " · Мой канал";
+        }
         render();
         if (dialog.open) {
             const current = videos.find((v) => v.id === selected.id);
@@ -148,10 +172,12 @@ async function refresh() {
                 current.shared_at !== selected.shared_at
             )
                 openVideo(current);
-            else if (isPublic(current)) {
-                if (selected.replies !== current.replies) loadComments(current.id);
+            else {
+                if (isPublic(current) && (changedChannels || selected.replies !== current.replies))
+                    loadComments(current.id);
                 selected = current;
-                updateReactions();
+                displayDetails(current);
+                if (isPublic(current)) updateReactions();
             }
         }
     } catch {
@@ -171,13 +197,13 @@ function stop() {
 async function openVideo(video) {
     selected = video;
     stop();
-    $("h2").textContent = video.title;
+    $("dialog h2").textContent = video.title;
     $("#detail").textContent = video.error || video.qualities || names[video.status];
     $("#retry").hidden = video.status !== "FAILED";
     $("#remove").hidden = $("#historyTitle").hidden = $("#history").hidden = !video.mine;
     $("#sharing").hidden = !video.mine || video.restricted || video.status !== "READY";
-    $("#title").value = video.title;
-    $("#title").hidden = Boolean(video.shared_at);
+    displayDetails(video);
+    resetDetails(video);
     $("#publish").textContent = video.shared_at ? "Снять с публикации" : "Опубликовать";
     $("#remove").disabled = video.status === "PROCESSING";
     quality.hidden = player.hidden = video.status !== "READY";
@@ -298,9 +324,10 @@ drop.ondrop = (event) => {
 };
 $("#publish").onclick = async () => {
     try {
+        if (!$("#videoEditor").hidden && !(await saveDetails())) return;
         const path = api + "/" + selected.id + (selected.shared_at ? "/hide" : "/publish");
         await request(path, "POST", undefined, {
-            "X-Title": encodeURIComponent($("#title").value.trim()),
+            "X-Title": encodeURIComponent(selected.title),
         });
         dialog.close();
         await refresh();
@@ -404,6 +431,7 @@ function control(row, label, path) {
 async function panel() {
     const admin = me.role === "ADMIN";
     $("#panelTitle").textContent = admin ? "Администрирование" : "Модерация";
+    $("#topSearch").hidden = true;
     $("#panel").hidden = false;
     $("main").hidden = true;
     $("#audit").hidden = !admin;
@@ -482,6 +510,7 @@ async function panel() {
 
 $("#manage").onclick = () => panel().catch(() => location.reload());
 $("#return").onclick = () => {
+    $("#topSearch").hidden = false;
     $("#panel").hidden = true;
     $("main").hidden = false;
     refresh();
@@ -492,7 +521,8 @@ async function initialize() {
     const response = await fetch("/api/me");
     if (!response.ok) return;
     me = await response.json();
-    $("#username").textContent = me.username + " · " + me.id.slice(0, 8);
+    $("#topSearch").hidden = false;
+    document.body.classList.add("signed");
     $("#manage").hidden = me.role === "USER";
     $("#gate").hidden = true;
     $("main").hidden = $("#account").hidden = false;

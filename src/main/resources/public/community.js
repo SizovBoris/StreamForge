@@ -96,11 +96,16 @@ window.addEventListener("hashchange", route);
 function authorLink(channel) {
     const link = element("a", "", "creator");
     link.href = channelUrl(channel.id);
-    const initials = element("span", Array.from(channel.name)[0].toUpperCase(), "avatar");
+    const initials = avatar(channel);
     const text = element("div", "");
     text.append(
         element("b", channel.name),
-        element("small", "@" + channel.handle + " · подписчиков " + channel.followers),
+        element(
+            "small",
+            (channel.handle.startsWith("sf_") ? "" : "@" + channel.handle + " · ") +
+                "подписчиков " +
+                channel.followers,
+        ),
     );
     link.append(initials, text);
     link.onclick = () => {
@@ -156,13 +161,18 @@ function drawChannels(query) {
                 $("#editor").hidden = false;
                 $("#editorError").textContent = "";
                 $("#channelName").value = channel.name;
-                $("#handle").value = channel.handle;
+                $("#handle").value = channel.handle.startsWith("sf_") ? "" : channel.handle;
+                $("#handle").placeholder = "Например, night_cinema";
+                $("#handle").required = !channel.handle.startsWith("sf_");
                 $("#bio").value = channel.bio;
-                $("#channelName").focus();
+                channelArt(channel);
+                $("#editor").scrollIntoView({ behavior: "smooth", block: "start" });
             };
             row.append(edit);
         } else row.append(subscription(channel));
-        profile.append(row, element("p", channel.bio));
+        const cover = element("div", "", "banner");
+        if (channel.has_banner) cover.append(picture(channelUrlFor(channel, "banner")));
+        profile.append(cover, row, element("p", channel.bio));
     }
     if (directory.hidden) return;
     for (const channel of channels.values()) {
@@ -193,14 +203,15 @@ $("#editor").onsubmit = async (event) => {
     try {
         await sendJson("/api/channels/me", "PUT", {
             name: $("#channelName").value,
-            handle: $("#handle").value,
+            handle: $("#handle").value || channels.get(me.id).handle,
             bio: $("#bio").value,
+            avatar: pickers.avatar.value(),
+            banner: pickers.banner.value(),
         });
         $("#editor").hidden = true;
         await refresh();
     } catch {
-        $("#editorError").textContent =
-            "Проверьте название и @имя. Оно должно быть уникальным. Префикс sf_ зарезервирован.";
+        $("#editorError").textContent = "Проверьте изображения и @имя. Префикс sf_ зарезервирован.";
     }
 };
 
@@ -268,7 +279,8 @@ function commentNode(comment) {
         return row;
     }
     const channel = channels.get(comment.writer);
-    const author = element("a", channel ? "@" + channel.handle : "Автор");
+    const author = element("a", channel ? channel.name : "Автор");
+    if (channel) row.append(avatar(channel));
     author.href = channelUrl(comment.writer);
     author.onclick = () => {
         dialog.close();
@@ -277,6 +289,9 @@ function commentNode(comment) {
     };
     row.append(
         author,
+        ...(channel && !channel.handle.startsWith("sf_")
+            ? [element("small", " @" + channel.handle)]
+            : []),
         element("small", " · " + new Date(comment.created_at).toLocaleString("ru")),
         element("p", comment.body),
     );

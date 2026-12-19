@@ -8,6 +8,8 @@
         <link rel="stylesheet" href="/style.css" />
         <script defer src="/hls.min.js"></script>
         <script defer src="/app.js"></script>
+        <link rel="stylesheet" href="/studio.css" />
+        <script defer src="/studio.js"></script>
         <script defer src="/community.js"></script>
     </head>
     <body>
@@ -20,13 +22,30 @@
                         <path d="M20 8l7 4" stroke="#151714" stroke-width="2" /></svg
                     >StreamForge</strong
                 >
+                <div id="topSearch" hidden>
+                    <input
+                        id="search"
+                        type="search"
+                        placeholder="Название или автор"
+                        aria-label="Поиск"
+                    />
+                </div>
                 <div class="line" id="account" hidden>
-                    <span id="connection"></span><b id="username"></b>
+                    <span id="connection"></span>
+                    <button class="primary" id="newVideo">＋ Загрузить</button>
+                    <button id="username" aria-label="Мой канал"></button>
                     <button id="manage" hidden>Управление</button><button id="logout">Выйти</button>
                 </div>
             </nav>
         </header>
         <section id="gate">
+            <section class="intro">
+                <div class="introMark"><i></i> StreamForge</div>
+                <div>
+                    <h1>Твой канал.<br />Твой эфир.</h1>
+                    <p>Публикуй видео, делись находками и собирай свою аудиторию.</p>
+                </div>
+            </section>
             <form id="auth">
                 <div class="switch">
                     <button type="button" id="login">Вход</button>
@@ -92,52 +111,62 @@
                 <button id="later">Смотреть позже</button><button id="own">Мой канал</button>
                 <button id="mine">Мои видео</button>
             </div>
-            <section id="profile" hidden></section>
-            <form id="editor" hidden>
-                <label>Название канала<input id="channelName" required maxlength="64" /></label>
-                <label
-                    >Имя после @<input id="handle" required pattern="[a-zA-Z0-9_]{3,32}" maxlength="32"
-                /></label>
-                <label>О канале<textarea id="bio" maxlength="500" rows="3"></textarea></label>
+            <div class="content">
+                <section id="profile" hidden></section>
+                <form id="editor" hidden>
+                    <h2>Оформление канала</h2>
+                    <div class="artGrid">
+                        <div id="avatarPicker"></div>
+                        <div id="bannerPicker"></div>
+                    </div>
+                    <label>Название канала<input id="channelName" required maxlength="64" /></label>
+                    <label
+                        >Имя после @<input
+                            id="handle"
+                            required
+                            pattern="[a-zA-Z0-9_]{3,32}"
+                            maxlength="32"
+                    /></label>
+                    <label>О канале<textarea id="bio" maxlength="500" rows="3"></textarea></label>
+                    <div class="line">
+                        <button class="primary">Сохранить</button>
+                        <button type="button" id="cancelEdit">Отмена</button>
+                    </div>
+                    <p id="editorError" role="alert"></p>
+                </form>
                 <div class="line">
-                    <button class="primary">Сохранить</button>
-                    <button type="button" id="cancelEdit">Отмена</button>
+                    <h1 id="heading">Лента</h1>
+                    <span id="summary"></span>
                 </div>
-                <p id="editorError" role="alert"></p>
-            </form>
-            <div class="line">
-                <h1 id="heading">Лента</h1>
-                <span id="summary"></span>
+                <button id="drop">
+                    <svg
+                        width="32"
+                        height="32"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    >
+                        <path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />
+                    </svg>
+                    <b>Загрузить черновик</b>
+                    <span>Выберите или перетащите файл · MP4, WebM · до 512 МБ</span>
+                </button>
+                <input hidden type="file" id="file" accept="video/mp4,video/webm" />
+                <p id="message" role="status"></p>
+                <div class="line">
+                    <section id="filters">
+                        <button class="active" data-filter="all">Все</button
+                        ><button data-filter="ready">Готовые</button
+                        ><button data-filter="pending">В работе</button
+                        ><button data-filter="failed">Ошибки</button>
+                    </section>
+                </div>
+                <div id="directory" hidden></div>
+                <div id="library"></div>
             </div>
-            <button id="drop">
-                <svg
-                    width="32"
-                    height="32"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.6"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                >
-                    <path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />
-                </svg>
-                <b>Загрузить черновик</b>
-                <span>Выберите или перетащите файл · MP4, WebM · до 512 МБ</span>
-            </button>
-            <input hidden type="file" id="file" accept="video/mp4,video/webm" />
-            <p id="message" role="status"></p>
-            <div class="line">
-                <section id="filters">
-                    <button class="active" data-filter="all">Все</button
-                    ><button data-filter="ready">Готовые</button
-                    ><button data-filter="pending">В работе</button
-                    ><button data-filter="failed">Ошибки</button>
-                </section>
-                <input id="search" type="search" placeholder="Название или автор" aria-label="Поиск" />
-            </div>
-            <div id="directory" hidden></div>
-            <div id="library"></div>
         </main>
         <dialog>
             <div class="line">
@@ -149,14 +178,38 @@
                 <span id="detail"></span
                 ><select id="quality" aria-label="Качество"></select>
             </div>
-            <div class="line" id="sharing" hidden>
-                <input
-                    id="title"
-                    maxlength="120"
-                    aria-label="Название публикации"
-                    placeholder="Название видео"
-                />
-                <button class="primary" id="publish">Опубликовать</button>
+            <p id="description" hidden></p>
+            <div id="sharing" hidden>
+                <div class="line">
+                    <button id="editDetails">Изменить видео</button>
+                    <button class="primary" id="publish">Опубликовать</button>
+                </div>
+                <form id="videoEditor" hidden>
+                    <div id="thumbnailPicker"></div>
+                    <label
+                        >Название
+                        <input
+                            id="title"
+                            required
+                            maxlength="120"
+                            aria-label="Название публикации"
+                            placeholder="Название видео"
+                        />
+                    </label>
+                    <label
+                        >Описание<textarea
+                            id="videoText"
+                            maxlength="5000"
+                            rows="4"
+                            placeholder="О чём это видео?"
+                        ></textarea>
+                    </label>
+                    <div class="line">
+                        <button class="primary">Сохранить</button>
+                        <button type="button" id="cancelDetails">Отмена</button>
+                    </div>
+                    <p id="videoError" role="alert"></p>
+                </form>
             </div>
             <section id="social" hidden>
                 <div id="byline" class="line"></div>
@@ -180,8 +233,10 @@
                 </form>
                 <div id="comments"></div>
             </section>
-            <h3 id="historyTitle">История обработки</h3>
-            <div id="history"></div>
+            <details id="historyTitle">
+                <summary>История обработки</summary>
+                <div id="history"></div>
+            </details>
             <div class="line">
                 <button id="retry">Повторить</button><button id="remove">Удалить видео</button>
             </div>

@@ -1,5 +1,6 @@
 package streamforge.web;
 
+import streamforge.media.Artwork;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -23,7 +24,7 @@ public class ChannelController {
 
     public record Profile(@NotBlank @Size(max = 64) String name,
                           @NotBlank @Pattern(regexp = "[A-Za-z0-9_]{3,32}") String handle,
-                          @NotNull @Size(max = 500) String bio) {}
+                          @NotNull @Size(max = 500) String bio, byte[] avatar, byte[] banner) {}
 
     public ChannelController(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
@@ -33,7 +34,8 @@ public class ChannelController {
     public Map<String, Object> directory(Principal viewer) {
 
         var channels = jdbc.queryForList("""
-                SELECT username AS id, channel_name AS name, handle, bio,
+                SELECT username AS id, channel_name AS name, handle, bio, art_version,
+                    avatar IS NOT NULL AS has_avatar, banner IS NOT NULL AS has_banner,
                     (SELECT count(*) FROM subscriptions s JOIN accounts u ON u.username = s.viewer
                      WHERE channel = a.username AND NOT u.blocked) AS followers,
                     EXISTS (SELECT FROM subscriptions WHERE channel = a.username AND viewer = ?) AS following,
@@ -60,8 +62,16 @@ public class ChannelController {
         }
 
         try {
-            jdbc.update("UPDATE accounts SET channel_name = ?, handle = ?, bio = ? WHERE username = ?",
-                    profile.name().strip(), handle, profile.bio().strip(), viewer.getName());
+            jdbc.update("""
+                    UPDATE accounts SET channel_name = ?, handle = ?, bio = ?,
+                        avatar = CASE WHEN ? THEN ?::bytea ELSE avatar END,
+                        banner = CASE WHEN ? THEN ?::bytea ELSE banner END,
+                        art_version = art_version + ?
+                    WHERE username = ?
+                    """, profile.name().strip(), handle, profile.bio().strip(),
+                    profile.avatar() != null, Artwork.AVATAR.normalize(profile.avatar()),
+                    profile.banner() != null, Artwork.BANNER.normalize(profile.banner()),
+                    profile.avatar() != null || profile.banner() != null ? 1 : 0, viewer.getName());
         }
         catch (DuplicateKeyException exception) {
             throw new ResponseStatusException(HttpStatus.CONFLICT);
