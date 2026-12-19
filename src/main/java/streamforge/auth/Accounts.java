@@ -33,9 +33,10 @@ public class Accounts {
 
         String id = UUID.randomUUID().toString().replace("-", "");
         int count = jdbc.update("""
-                INSERT INTO accounts(username, display_name, email, encoded_password)
-                VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING
-                """, id, username.strip(), email.toLowerCase(Locale.ROOT), passwords.encode(password));
+                INSERT INTO accounts(username, display_name, email, encoded_password, channel_name, handle)
+                VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING
+                """, id, username.strip(), email.toLowerCase(Locale.ROOT), passwords.encode(password),
+                username.strip(), "sf_" + id.substring(0, 12));
         if (count == 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT);
         }

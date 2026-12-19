@@ -47,7 +47,7 @@ public class Security {
                         "default-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; " +
                         "frame-ancestors 'none'; base-uri 'none'; object-src 'none'")))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/", "/index.html", "/style.css", "/app.js", "/icon.svg",
+                        .requestMatchers("/", "/index.html", "/style.css", "/app.js", "/community.js", "/icon.svg",
                                 "/hls.min.js", "/api/register", "/api/login", "/error").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/mod/**").hasAnyRole("ADMIN", "MODERATOR")

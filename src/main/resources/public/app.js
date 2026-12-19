@@ -42,14 +42,18 @@ function render() {
     const library = $("#library");
     const query = $("#search").value.toLowerCase();
     library.replaceChildren();
-    const rows = videos.filter((v) => (personal ? v.mine : v.shared_at && !v.restricted));
+    const rows = feedRows();
+    drawChannels(query);
+    if (page === "channels") return;
     $("#summary").textContent = rows.length + " видео";
     for (const video of rows) {
         const group = category(video);
-        const author = video.author ? "@" + video.author : "Демо";
+        const author = video.author || "Демо";
         if (
             (filter !== "all" && group !== filter) ||
-            !(video.title + " " + author).toLowerCase().includes(query)
+            !(video.title + " " + author + " @" + channels.get(video.channel)?.handle)
+                .toLowerCase()
+                .includes(query)
         )
             continue;
 
@@ -89,8 +93,20 @@ function render() {
                       : "Черновик"
                 : names[video.status]) +
             (video.status === "PROCESSING" ? " " + video.progress + "%" : "");
-        card.append(thumb, meta, element("span", status, "badge " + group));
-        card.onclick = () => openVideo(video);
+        card.append(thumb, meta);
+        if (personal) {
+            card.append(element("span", status, "badge " + group));
+        } else {
+            meta.replaceChildren(
+                element("b", video.title),
+                element(
+                    "small",
+                    author + " · " + duration + video.views + " просм. · ♥ " + video.likes,
+                ),
+            );
+            if (video.via) meta.append(element("small", "↻ Репост · " + video.via, "via"));
+        }
+        card.onclick = () => watch(video);
         library.append(card);
     }
     if (!library.children.length) {
@@ -101,22 +117,27 @@ function render() {
                     ? "Ничего не найдено"
                     : personal
                       ? "Загрузите первый ролик. До публикации он виден только вам."
-                      : "Пока нет публикаций. Перейдите в «Мои видео», чтобы загрузить ролик.",
+                      : emptyMessage(),
                 "empty",
             ),
         );
     }
 }
 
+let revision = 0;
 async function refresh() {
+    const version = ++revision;
     try {
-        const data = await request(api);
+        const [data, directory] = await Promise.all([request(api), request("/api/channels")]);
+        if (version !== revision) return;
         $("#connection").textContent = "На связи";
         $("#connection").className = "online";
-        const snapshot = JSON.stringify(data);
+        const snapshot = JSON.stringify([data, directory]);
         if (previous === snapshot) return;
         previous = snapshot;
         videos = data;
+        channels = new Map(directory.channels.map((c) => [c.id, c]));
+        reposts = directory.reposts;
         render();
         if (dialog.open) {
             const current = videos.find((v) => v.id === selected.id);
@@ -127,6 +148,11 @@ async function refresh() {
                 current.shared_at !== selected.shared_at
             )
                 openVideo(current);
+            else if (isPublic(current)) {
+                if (selected.replies !== current.replies) loadComments(current.id);
+                selected = current;
+                updateReactions();
+            }
         }
     } catch {
         $("#connection").textContent = "Нет связи";
@@ -148,7 +174,7 @@ async function openVideo(video) {
     $("h2").textContent = video.title;
     $("#detail").textContent = video.error || video.qualities || names[video.status];
     $("#retry").hidden = video.status !== "FAILED";
-    $("#remove").hidden = $("h3").hidden = $("#history").hidden = !video.mine;
+    $("#remove").hidden = $("#historyTitle").hidden = $("#history").hidden = !video.mine;
     $("#sharing").hidden = !video.mine || video.restricted || video.status !== "READY";
     $("#title").value = video.title;
     $("#title").hidden = Boolean(video.shared_at);
@@ -179,6 +205,7 @@ async function openVideo(video) {
         }
     }
     if (!dialog.open) dialog.showModal();
+    setupDiscussion(video);
     const history = $("#history");
     history.replaceChildren();
     if (!video.mine) return;
@@ -243,7 +270,10 @@ async function upload(file) {
 }
 
 $("#close").onclick = () => dialog.close();
-dialog.onclose = stop;
+dialog.onclose = () => {
+    stop();
+    if (location.hash.startsWith("#watch/")) history.replaceState(null, "", returnHash);
+};
 $("#remove").onclick = () => action(false);
 $("#retry").onclick = () => action(true);
 $("#search").oninput = render;
@@ -278,19 +308,6 @@ $("#publish").onclick = async () => {
         $("#detail").textContent = error.message;
     }
 };
-
-function section(mine) {
-    personal = mine;
-    $("#heading").textContent = mine ? "Мои видео" : "Новые публикации";
-    $("#feed").classList.toggle("chosen", !mine);
-    $("#mine").classList.toggle("chosen", mine);
-    $("#filters").hidden = drop.hidden = !mine;
-    $("#search").value = "";
-    $("[data-filter=all]").click();
-}
-
-$("#feed").onclick = () => section(false);
-$("#mine").onclick = () => section(true);
 
 let signup = false;
 let me;
@@ -341,7 +358,7 @@ $("#auth").onsubmit = async (event) => {
             body: JSON.stringify(data),
         });
         if (response.ok) {
-            location.replace("/");
+            location.reload();
             return;
         }
         problem.textContent =
@@ -479,10 +496,7 @@ async function initialize() {
     $("#manage").hidden = me.role === "USER";
     $("#gate").hidden = true;
     $("main").hidden = $("#account").hidden = false;
-    section(false);
     await refresh();
+    route();
     setInterval(refresh, 2000);
 }
-initialize().catch(() => {
-    $("#problem").textContent = "Нет связи с сервером";
-});

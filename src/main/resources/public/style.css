@@ -406,3 +406,200 @@ main .switch {
         flex-wrap: wrap;
     }
 }
+#tabs {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    margin-bottom: 26px;
+}
+#tabs button {
+    padding: 10px 14px;
+}
+#library.tiles {
+    grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr));
+    gap: 22px;
+}
+.tiles .card {
+    display: block;
+    padding: 0;
+    overflow: hidden;
+    transition:
+        transform 0.2s,
+        border-color 0.2s;
+}
+.tiles .card:hover {
+    transform: translateY(-3px);
+}
+.tiles .thumb {
+    width: 100%;
+    border-radius: 0;
+}
+.tiles .meta {
+    padding: 15px 16px;
+    gap: 4px;
+}
+.tiles .meta b {
+    font-size: 17px;
+}
+.tiles .empty {
+    grid-column: 1/-1;
+}
+.via,
+#feedback,
+#comments a {
+    color: var(--green);
+}
+#profile,
+.channelRow,
+#editor {
+    background: var(--panel);
+    border: 1px solid var(--edge);
+    border-radius: 18px;
+    padding: 20px;
+    margin-bottom: 14px;
+}
+#profile {
+    background: linear-gradient(115deg, #27332c, #1c1e26);
+    padding: 28px;
+}
+#profile p,
+#comments p {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    margin-top: 8px;
+}
+#profile .line,
+#byline,
+.channelRow,
+#reactions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+#directory {
+    margin: 20px 0;
+}
+.creator {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    color: inherit;
+    text-decoration: none;
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.creator:hover b {
+    color: var(--green);
+}
+.creator small {
+    display: block;
+}
+.avatar {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    background: #c3b9ff;
+    color: #201a38;
+    font-weight: 800;
+    font-size: 21px;
+}
+#profile .avatar {
+    width: 72px;
+    height: 72px;
+    font-size: 32px;
+    background: var(--green);
+}
+#profile b {
+    font-size: 23px;
+}
+#editor label {
+    display: grid;
+    gap: 5px;
+    margin-bottom: 12px;
+}
+#editorError {
+    color: #ff9797;
+}
+textarea {
+    width: 100%;
+    font: inherit;
+    background: #101114;
+    color: inherit;
+    border: 1px solid var(--edge);
+    border-radius: 12px;
+    padding: 12px;
+    resize: vertical;
+}
+#byline {
+    margin: 20px 0;
+}
+#reactions button {
+    font-size: 14px;
+    padding: 8px 11px;
+}
+#reactions [aria-pressed="true"] {
+    color: var(--green);
+    background: #253322;
+}
+#feedback {
+    font-size: 14px;
+    margin-top: 8px;
+    overflow-wrap: anywhere;
+}
+#social {
+    margin-bottom: 20px;
+}
+#discussion {
+    display: grid;
+    gap: 8px;
+}
+#discussion button {
+    justify-self: end;
+}
+#comments article {
+    padding: 16px 0;
+    border-bottom: 1px solid var(--edge);
+}
+#comments .reply {
+    margin-left: 34px;
+    border-left: 2px solid #394338;
+    padding-left: 16px;
+}
+#comments button {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-size: 13px;
+    padding: 6px 12px 0 0;
+}
+#comments a {
+    font-weight: 600;
+    text-decoration: none;
+}
+@media (max-width: 620px) {
+    #tabs {
+        width: 100%;
+        flex-wrap: wrap;
+    }
+    #tabs button {
+        padding: 7px;
+    }
+    .channelRow .creator,
+    #profile .creator,
+    #byline .creator {
+        flex-basis: 100%;
+    }
+    #profile {
+        padding: 16px;
+    }
+    #profile .avatar {
+        width: 48px;
+        height: 48px;
+        font-size: 20px;
+    }
+}

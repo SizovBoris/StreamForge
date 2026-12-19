@@ -24,14 +24,26 @@ public class VideoRepository {
     public List<Map<String, Object>> list(String user) throws SQLException {
 
         return database.transaction(connection -> rows(connection, """
-                SELECT id, title, bytes, status, duration, qualities, created_at, shared_at, restricted,
-                       (SELECT display_name FROM accounts WHERE username = author) AS author,
-                       COALESCE(author = ?, false) AS mine, attempt, progress, error
-                FROM videos WHERE (status = 'READY' AND shared_at IS NOT NULL AND NOT restricted
-                    AND NOT EXISTS (SELECT FROM accounts WHERE username = author AND blocked))
-                    OR (author = ? AND status <> 'DELETED')
-                ORDER BY COALESCE(shared_at, created_at) DESC
-                """, user, user));
+                WITH stats AS (
+                    SELECT video_id, count(*) FILTER (WHERE kind = 'LIKE') AS likes,
+                           count(*) FILTER (WHERE kind = 'VIEW') AS views,
+                           bool_or(kind = 'LIKE' AND viewer = ?) AS liked,
+                           bool_or(kind = 'SAVE' AND viewer = ?) AS saved,
+                           bool_or(kind = 'REPOST' AND viewer = ?) AS reposted
+                    FROM video_actions JOIN accounts ON username = viewer
+                    WHERE NOT blocked GROUP BY video_id
+                )
+                SELECT v.id, title, bytes, status, duration, qualities, v.created_at, shared_at, restricted,
+                       a.channel_name AS author, v.author AS channel, v.author = ? AS mine,
+                       attempt, progress, error, coalesce(likes, 0) AS likes, coalesce(views, 0) AS views,
+                       liked, saved, reposted,
+                       (SELECT count(*) FROM comments c JOIN accounts w ON w.username = c.writer
+                        WHERE c.video_id = v.id AND c.body IS NOT NULL AND NOT w.blocked) AS replies
+                FROM videos v LEFT JOIN accounts a ON a.username = v.author
+                LEFT JOIN stats ON stats.video_id = v.id
+                WHERE v.id IN (SELECT id FROM published_videos) OR (v.author = ? AND status <> 'DELETED')
+                ORDER BY COALESCE(shared_at, v.created_at) DESC
+                """, user, user, user, user, user));
     }
 
     public List<Map<String, Object>> history(UUID id, String user) throws SQLException {

@@ -42,9 +42,9 @@ public class AdminBootstrap implements InitializingBean {
         Files.writeString(file, password + System.lineSeparator());
 
         int inserted = jdbc.update("""
-                INSERT INTO accounts(username, display_name, email, encoded_password, role)
+                INSERT INTO accounts(username, display_name, email, encoded_password, role, channel_name, handle)
                 VALUES (replace(gen_random_uuid()::text, '-', ''), 'Администратор',
-                        'admin@streamforge.local', ?, 'ADMIN') ON CONFLICT DO NOTHING
+                        'admin@streamforge.local', ?, 'ADMIN', 'Администратор', 'sf_admin') ON CONFLICT DO NOTHING
                 """, passwords.encode(password));
         if (inserted == 0) {
             Files.delete(file);

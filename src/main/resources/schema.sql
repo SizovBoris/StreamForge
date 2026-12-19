@@ -60,3 +60,41 @@ CREATE TABLE IF NOT EXISTS moderation_log (
     target text NOT NULL,
     recorded_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS channel_name varchar(64);
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS handle varchar(32);
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS bio varchar(500) NOT NULL DEFAULT '';
+UPDATE accounts SET channel_name = display_name, handle = 'sf_' || left(username, 12)
+WHERE handle IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS channel_handle ON accounts(lower(handle));
+
+CREATE TABLE IF NOT EXISTS subscriptions (
+    viewer varchar(32) REFERENCES accounts ON DELETE CASCADE,
+    channel varchar(32) REFERENCES accounts ON DELETE CASCADE,
+    PRIMARY KEY (viewer, channel),
+    CHECK (viewer <> channel)
+);
+CREATE INDEX IF NOT EXISTS channel_subscribers ON subscriptions(channel);
+
+CREATE TABLE IF NOT EXISTS video_actions (
+    video_id uuid REFERENCES videos ON DELETE CASCADE,
+    viewer varchar(32) REFERENCES accounts ON DELETE CASCADE,
+    kind text CHECK (kind IN ('LIKE','REPOST','SAVE','VIEW')),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (video_id, viewer, kind)
+);
+
+CREATE TABLE IF NOT EXISTS comments (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    video_id uuid NOT NULL REFERENCES videos ON DELETE CASCADE,
+    writer varchar(32) NOT NULL REFERENCES accounts ON DELETE CASCADE,
+    parent uuid REFERENCES comments ON DELETE CASCADE,
+    body varchar(2000),
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS discussion ON comments(video_id, created_at);
+
+CREATE OR REPLACE VIEW published_videos AS
+    SELECT v.id, v.author FROM videos v JOIN accounts a ON a.username = v.author
+    WHERE v.status = 'READY' AND v.shared_at IS NOT NULL AND NOT v.restricted AND NOT a.blocked;
+CREATE INDEX IF NOT EXISTS comment_replies ON comments(parent);

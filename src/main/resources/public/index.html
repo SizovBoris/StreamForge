@@ -8,6 +8,7 @@
         <link rel="stylesheet" href="/style.css" />
         <script defer src="/hls.min.js"></script>
         <script defer src="/app.js"></script>
+        <script defer src="/community.js"></script>
     </head>
     <body>
         <header>
@@ -85,9 +86,25 @@
             </section>
         </section>
         <main hidden>
-            <div class="switch">
-                <button id="feed">Лента</button><button id="mine">Мои видео</button>
+            <div class="switch" id="tabs">
+                <button id="feed">Лента</button><button id="following">Подписки</button>
+                <button id="channels">Каналы</button><button id="liked">Понравилось</button>
+                <button id="later">Смотреть позже</button><button id="own">Мой канал</button>
+                <button id="mine">Мои видео</button>
             </div>
+            <section id="profile" hidden></section>
+            <form id="editor" hidden>
+                <label>Название канала<input id="channelName" required maxlength="64" /></label>
+                <label
+                    >Имя после @<input id="handle" required pattern="[a-zA-Z0-9_]{3,32}" maxlength="32"
+                /></label>
+                <label>О канале<textarea id="bio" maxlength="500" rows="3"></textarea></label>
+                <div class="line">
+                    <button class="primary">Сохранить</button>
+                    <button type="button" id="cancelEdit">Отмена</button>
+                </div>
+                <p id="editorError" role="alert"></p>
+            </form>
             <div class="line">
                 <h1 id="heading">Лента</h1>
                 <span id="summary"></span>
@@ -119,6 +136,7 @@
                 </section>
                 <input id="search" type="search" placeholder="Название или автор" aria-label="Поиск" />
             </div>
+            <div id="directory" hidden></div>
             <div id="library"></div>
         </main>
         <dialog>
@@ -140,7 +158,29 @@
                 />
                 <button class="primary" id="publish">Опубликовать</button>
             </div>
-            <h3>История обработки</h3>
+            <section id="social" hidden>
+                <div id="byline" class="line"></div>
+                <div id="reactions">
+                    <button id="like"></button><button id="repost"></button> <button id="save"></button
+                    ><button id="share">Скопировать ссылку</button>
+                </div>
+                <p id="feedback" role="status"></p>
+                <h3 id="commentCount">Комментарии</h3>
+                <form id="discussion">
+                    <button type="button" id="replyTo" hidden></button>
+                    <textarea
+                        required
+                        id="body"
+                        maxlength="2000"
+                        rows="2"
+                        placeholder="Напишите комментарий"
+                        aria-label="Комментарий"
+                    ></textarea>
+                    <button class="primary">Отправить</button>
+                </form>
+                <div id="comments"></div>
+            </section>
+            <h3 id="historyTitle">История обработки</h3>
             <div id="history"></div>
             <div class="line">
                 <button id="retry">Повторить</button><button id="remove">Удалить видео</button>

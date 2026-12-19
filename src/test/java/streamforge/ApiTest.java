@@ -52,7 +52,7 @@ class ApiTest {
 
     private String register() throws Exception {
 
-        String email = "it_" + UUID.randomUUID() + "@example.test";
+        String email = "sf_community_it_" + UUID.randomUUID() + "@example.test";
         String password = UUID.randomUUID().toString().substring(0, 8);
         var form = Map.of("username", "Одинаковое имя", "password", password, "email", email);
         assertEquals(201, account("register", form).statusCode());
@@ -127,6 +127,55 @@ class ApiTest {
     }
 
     @Test
+    void subscriptionsAreUniqueAndCannotTargetSelf() throws Exception {
+
+        String channel = mapper.readTree(send(request("/api/me")).body()).get("id").asText();
+        String path = "/api/channels/" + channel + "/subscription";
+        assertEquals(400, send(request(path).header("X-StreamForge", "1")
+                .PUT(BodyPublishers.noBody())).statusCode());
+        for (int i = 0; i < 2; i++) {
+            assertEquals(204, send(other(path).PUT(BodyPublishers.noBody())).statusCode());
+        }
+        var channels = mapper.readTree(send(other("/api/channels")).body()).get("channels");
+        var profile = java.util.stream.StreamSupport.stream(channels.spliterator(), false)
+                .filter(row -> row.get("id").asText().equals(channel)).findFirst().orElseThrow();
+        assertTrue(profile.get("following").asBoolean());
+        assertEquals(1, profile.get("followers").asInt());
+        assertFalse(profile.has("email"));
+        assertEquals(204, send(other(path).DELETE()).statusCode());
+    }
+
+    private void checkCommunity(String resource, String id) throws Exception {
+
+        for (String action : List.of("VIEW", "VIEW", "LIKE", "LIKE", "SAVE", "REPOST")) {
+            assertEquals(204, send(other(resource + "/actions/" + action)
+                    .PUT(BodyPublishers.noBody())).statusCode());
+        }
+        var list = mapper.readTree(send(other(API)).body());
+        var video = java.util.stream.StreamSupport.stream(list.spliterator(), false)
+                .filter(row -> row.get("id").asText().equals(id)).findFirst().orElseThrow();
+        assertEquals(1, video.get("likes").asInt());
+        assertEquals(1, video.get("views").asInt());
+        assertTrue(video.get("reposted").asBoolean());
+        assertTrue(video.get("saved").asBoolean());
+
+        String path = resource + "/comments";
+        assertEquals(201, send(other(path).header("Content-Type", "application/json")
+                .POST(BodyPublishers.ofString(mapper.writeValueAsString(Map.of("body", TITLE))))).statusCode());
+        var comment = mapper.readTree(send(request(path)).body()).get(0);
+        assertEquals(TITLE, comment.get("body").asText());
+        var reply = Map.of("body", "Ответ", "parent", comment.get("id").asText());
+        assertEquals(201, send(request(path).header("Content-Type", "application/json")
+                .header("X-StreamForge", "1")
+                .POST(BodyPublishers.ofString(mapper.writeValueAsString(reply)))).statusCode());
+        assertEquals(204, send(other(path + "/" + reply.get("parent")).DELETE()).statusCode());
+        var thread = mapper.readTree(send(other(path)).body());
+        assertTrue(thread.get(0).get("body").isNull());
+        assertEquals("Ответ", thread.get(1).get("body").asText());
+        assertEquals(403, send(other(path + "/" + thread.get(1).get("id").asText()).DELETE()).statusCode());
+    }
+
+    @Test
     void producesPlayableSegmentsThroughKafka() throws Exception {
 
         var file = Files.createTempFile("streamforge-", ".mp4");
@@ -149,10 +198,14 @@ class ApiTest {
                         .header("X-StreamForge", "1").POST(BodyPublishers.noBody())).statusCode());
                 assertTrue(new String(send(other(API)).body(), UTF_8).contains(id));
                 assertEquals(200, send(other(path + "master.m3u8")).statusCode());
+                checkCommunity(resource, id);
                 assertEquals(409, send(other(resource).DELETE()).statusCode());
                 assertEquals(409, send(other(resource + "/hide").POST(BodyPublishers.noBody())).statusCode());
                 assertEquals(204, send(request(resource + "/hide").header("X-StreamForge", "1")
                         .POST(BodyPublishers.noBody())).statusCode());
+                assertEquals(404, send(other(resource + "/comments")).statusCode());
+                assertEquals(404, send(other(resource + "/actions/LIKE").PUT(BodyPublishers.noBody())).statusCode());
+                assertFalse(new String(send(other("/api/channels")).body(), UTF_8).contains(id));
                 assertEquals(404, send(other(path + "240p-00000.ts")).statusCode());
                 assertEquals(404, send(request(path + "source")).statusCode());
                 assertEquals(404, send(request(path + "probe.json")).statusCode());
