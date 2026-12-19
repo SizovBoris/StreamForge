@@ -63,7 +63,6 @@ public class VideoRepository {
 
     public void recover() throws SQLException {
 
-        // One local worker. A crash can leave a partial rendition or a lost broker message.
         change("""
                 UPDATE videos SET status = 'QUEUED', published_at = NULL, progress = 0, attempt = attempt + 1
                 WHERE status IN ('PROCESSING', 'QUEUED')

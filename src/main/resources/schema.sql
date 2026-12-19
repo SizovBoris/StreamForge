@@ -40,7 +40,6 @@ CREATE TABLE IF NOT EXISTS accounts (
     created_at timestamptz NOT NULL DEFAULT now()
 );
 
--- Keep the existing foreign key as an internal identifier across upgrades.
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS display_name varchar(64);
 UPDATE accounts SET display_name = username WHERE display_name IS NULL;
 ALTER TABLE accounts ALTER COLUMN display_name SET NOT NULL;

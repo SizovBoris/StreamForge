@@ -21,7 +21,6 @@ public enum Artwork {
         this.height = height;
     }
 
-    // The browser crops first. Never trust the file name, MIME type or declared size.
     public byte[] normalize(byte[] data) {
 
         if (data == null || data.length == 0) {

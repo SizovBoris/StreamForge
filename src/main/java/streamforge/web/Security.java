@@ -57,7 +57,6 @@ public class Security {
                 .build();
     }
 
-    // Same-origin API only. Cross-origin forms cannot attach the mandatory custom header.
     private static class OriginFilter extends OncePerRequestFilter {
 
         private final Accounts accounts;
