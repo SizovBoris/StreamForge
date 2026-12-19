@@ -1,7 +1,8 @@
 package streamforge.database;
 
-import com.zaxxer.hikari.HikariConfig;
-import com.zaxxer.hikari.HikariDataSource;
+import org.springframework.stereotype.Component;
+
+import javax.sql.DataSource;
 
 import java.io.IOException;
 import java.sql.Connection;
@@ -9,25 +10,19 @@ import java.sql.SQLException;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
-public class Database implements AutoCloseable {
+@Component
+public class Database {
 
-    private final HikariDataSource pool;
+    private final DataSource pool;
 
     @FunctionalInterface
     public interface Transaction<T> {
         T run(Connection connection) throws SQLException;
     }
 
-    public Database(String password) throws SQLException, IOException {
+    public Database(DataSource pool) throws SQLException, IOException {
 
-        HikariConfig config = new HikariConfig();
-        config.setJdbcUrl("jdbc:postgresql://127.0.0.1:15439/service");
-        config.setUsername("service");
-        config.setPassword(password);
-        config.setMaximumPoolSize(10);
-        config.setConnectionTimeout(3000);
-        pool = new HikariDataSource(config);
-
+        this.pool = pool;
         try (var stream = Database.class.getResourceAsStream("/schema.sql");
              Connection connection = pool.getConnection();
              var statement = connection.createStatement()) {
@@ -53,8 +48,4 @@ public class Database implements AutoCloseable {
         }
     }
 
-    @Override
-    public void close() {
-        pool.close();
-    }
 }

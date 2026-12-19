@@ -57,6 +57,7 @@ public abstract sealed class MediaTask permits Probe, Poster, Rendition {
 
         ProcessBuilder builder = new ProcessBuilder(command).directory(directory.toFile());
         builder.environment().remove("DB_PASSWORD");
+        builder.environment().keySet().removeIf(key -> key.startsWith("SMTP_"));
         builder.redirectOutput(output(directory));
         builder.redirectError(ProcessBuilder.Redirect.DISCARD);
 

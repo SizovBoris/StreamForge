@@ -32,3 +32,36 @@ END $$;
 
 CREATE OR REPLACE TRIGGER video_state AFTER INSERT OR UPDATE ON videos
     FOR EACH ROW EXECUTE FUNCTION record_status();
+
+CREATE TABLE IF NOT EXISTS accounts (
+    username varchar(32) PRIMARY KEY,
+    encoded_password text NOT NULL,
+    email varchar(254) NOT NULL,
+    verified_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Local preview installs used separate hash and salt columns.
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS encoded_password text;
+DO $$
+BEGIN
+    IF EXISTS (SELECT FROM information_schema.columns WHERE table_name = 'accounts' AND column_name = 'salt') THEN
+        ALTER TABLE accounts ALTER COLUMN salt DROP NOT NULL;
+        ALTER TABLE accounts ALTER COLUMN password_hash DROP NOT NULL;
+    END IF;
+END $$;
+ALTER TABLE videos ADD COLUMN IF NOT EXISTS author varchar(32) REFERENCES accounts;
+CREATE INDEX IF NOT EXISTS video_author ON videos(author, created_at DESC);
+ALTER TABLE videos ADD COLUMN IF NOT EXISTS shared_at timestamptz;
+
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS email varchar(254);
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS verified_at timestamptz;
+CREATE UNIQUE INDEX IF NOT EXISTS account_email ON accounts(lower(email));
+CREATE TABLE IF NOT EXISTS confirmations (
+    username varchar(32) PRIMARY KEY REFERENCES accounts ON DELETE CASCADE,
+    token_hash bytea UNIQUE,
+    expires_at timestamptz,
+    requested_at timestamptz NOT NULL DEFAULT now(),
+    next_send timestamptz DEFAULT now(),
+    attempts integer NOT NULL DEFAULT 0
+);

@@ -251,3 +251,115 @@ h3 {
         font-size: 17px;
     }
 }
+[hidden] {
+    display: none !important;
+}
+#gate {
+    display: grid;
+    place-items: center;
+    min-height: calc(100vh - 100px);
+    padding: 24px 12px;
+}
+#auth {
+    width: min(420px, 92vw);
+    padding: clamp(20px, 5vw, 36px);
+    background: #191b1f;
+    border: 1px solid var(--edge);
+    border-radius: 24px;
+    box-shadow: 0 24px 60px #0003;
+}
+#auth h1 {
+    font-size: 26px;
+    margin: 20px 0;
+    letter-spacing: -0.7px;
+}
+#auth label {
+    display: grid;
+    gap: 6px;
+    margin-top: 16px;
+}
+#auth input {
+    width: 100%;
+    background: #101114;
+    padding: 12px;
+}
+#auth small {
+    display: block;
+    margin-top: 5px;
+}
+#problem {
+    color: #ffa3a3;
+    margin: 14px 0;
+}
+.primary,
+.primary:hover {
+    color: #142010;
+    background: var(--green);
+    font-weight: 600;
+}
+#submit {
+    width: 100%;
+    padding: 12px;
+}
+.switch {
+    display: flex;
+    gap: 3px;
+    background: #0e1012;
+    border-radius: 12px;
+    padding: 4px;
+    margin-bottom: 20px;
+}
+main .switch {
+    width: fit-content;
+}
+.switch button {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    flex: 1;
+    white-space: nowrap;
+}
+.switch .chosen {
+    background: #303438;
+    color: white;
+}
+#sharing {
+    margin-top: 16px;
+    flex-wrap: wrap;
+}
+#title {
+    flex: 1;
+    min-width: 160px;
+}
+#account b {
+    max-width: 22vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#search {
+    margin-left: auto;
+}
+@media (max-width: 680px) {
+    #connection {
+        display: none;
+    }
+    nav {
+        flex-wrap: wrap;
+        height: auto;
+        padding: 14px 0;
+    }
+    #account {
+        gap: 6px;
+    }
+}
+#problem.success,
+#auth a {
+    color: var(--green);
+}
+#auth a,
+#resend {
+    display: block;
+    text-align: center;
+    margin-top: 14px;
+    width: 100%;
+}

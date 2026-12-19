@@ -10,6 +10,7 @@ const names = {
     READY: "Готово",
     FAILED: "Ошибка",
 };
+let personal = false;
 let videos = [],
     filter = "all",
     selected,
@@ -25,6 +26,7 @@ function element(tag, text, className = "") {
 
 async function request(path, method = "GET", body, headers = {}) {
     const response = await fetch(path, { method, body, headers: { "X-StreamForge": "1", ...headers } });
+    if (response.status === 401) location.reload();
     if (!response.ok) {
         const data = await response.json().catch(() => ({}));
         throw Error(data.error || "Запрос не выполнен (" + response.status + ")");
@@ -40,15 +42,15 @@ function render() {
     const library = $("#library");
     const query = $("#search").value.toLowerCase();
     library.replaceChildren();
-    $("#summary").textContent =
-        videos.length +
-        " видео · " +
-        (videos.reduce((sum, video) => sum + video.bytes, 0) / 1048576).toFixed(1) +
-        " МБ исходников";
-
-    for (const video of videos) {
+    const rows = videos.filter((v) => (personal ? v.mine : v.shared_at));
+    $("#summary").textContent = rows.length + " видео";
+    for (const video of rows) {
         const group = category(video);
-        if ((filter !== "all" && group !== filter) || !video.title.toLowerCase().includes(query))
+        const author = video.author ? "@" + video.author : "Демо";
+        if (
+            (filter !== "all" && group !== filter) ||
+            !(video.title + " " + author).toLowerCase().includes(query)
+        )
             continue;
 
         const card = element("button", "", "card");
@@ -70,14 +72,17 @@ function render() {
             element("b", video.title),
             element(
                 "small",
-                duration +
+                author +
+                    " · " +
+                    duration +
                     (video.bytes / 1048576).toFixed(1) +
                     " МБ · " +
                     (video.qualities || video.error || "Попытка " + video.attempt),
             ),
         );
         const status =
-            names[video.status] + (video.status === "PROCESSING" ? " " + video.progress + "%" : "");
+            (group === "ready" ? (video.shared_at ? "Опубликовано" : "Черновик") : names[video.status]) +
+            (video.status === "PROCESSING" ? " " + video.progress + "%" : "");
         card.append(thumb, meta, element("span", status, "badge " + group));
         card.onclick = () => openVideo(video);
         library.append(card);
@@ -86,7 +91,11 @@ function render() {
         library.append(
             element(
                 "div",
-                videos.length ? "Ничего не найдено" : "Здесь появятся ваши видео и статус обработки",
+                rows.length
+                    ? "Ничего не найдено"
+                    : personal
+                      ? "Загрузите первый ролик. До публикации он виден только вам."
+                      : "Пока нет публикаций. Перейдите в «Мои видео», чтобы загрузить ролик.",
                 "empty",
             ),
         );
@@ -106,7 +115,8 @@ async function refresh() {
         if (dialog.open) {
             const current = videos.find((v) => v.id === selected.id);
             if (!current) dialog.close();
-            else if (current.status !== selected.status) openVideo(current);
+            else if (current.status !== selected.status || current.shared_at !== selected.shared_at)
+                openVideo(current);
         }
     } catch {
         $("#connection").textContent = "Нет связи";
@@ -128,6 +138,11 @@ async function openVideo(video) {
     $("h2").textContent = video.title;
     $("#detail").textContent = video.error || video.qualities || names[video.status];
     $("#retry").hidden = video.status !== "FAILED";
+    $("#remove").hidden = $("h3").hidden = $("#history").hidden = !video.mine;
+    $("#sharing").hidden = !video.mine || video.status !== "READY";
+    $("#title").value = video.title;
+    $("#title").hidden = Boolean(video.shared_at);
+    $("#publish").textContent = video.shared_at ? "Снять с публикации" : "Опубликовать";
     $("#remove").disabled = video.status === "PROCESSING";
     quality.hidden = player.hidden = video.status !== "READY";
     if (!player.hidden) {
@@ -156,6 +171,7 @@ async function openVideo(video) {
     if (!dialog.open) dialog.showModal();
     const history = $("#history");
     history.replaceChildren();
+    if (!video.mine) return;
     try {
         const rows = await request(api + "/" + video.id + "/history");
         if (selected !== video) return;
@@ -240,5 +256,161 @@ drop.ondrop = (event) => {
     drop.classList.remove("over");
     upload(event.dataTransfer.files[0]);
 };
-refresh();
-setInterval(refresh, 2000);
+$("#publish").onclick = async () => {
+    try {
+        const path = api + "/" + selected.id + (selected.shared_at ? "/hide" : "/publish");
+        await request(path, "POST", undefined, {
+            "X-Title": encodeURIComponent($("#title").value.trim()),
+        });
+        dialog.close();
+        await refresh();
+    } catch (error) {
+        $("#detail").textContent = error.message;
+    }
+};
+
+function section(mine) {
+    personal = mine;
+    $("#heading").textContent = mine ? "Мои видео" : "Новые публикации";
+    $("#feed").classList.toggle("chosen", !mine);
+    $("#mine").classList.toggle("chosen", mine);
+    $("#filters").hidden = drop.hidden = !mine;
+    $("#search").value = "";
+    $("[data-filter=all]").click();
+}
+
+$("#feed").onclick = () => section(false);
+$("#mine").onclick = () => section(true);
+
+let verification = location.hash.match(/^#verify=([A-Za-z0-9_-]{43})$/)?.[1];
+let signup = false;
+let localMail = false;
+function mode(register) {
+    signup = register;
+    $("#mailField").hidden = !register;
+    $("#email").disabled = !register;
+    $("#email").required = register;
+    $("#resend").hidden = $("#inbox").hidden = true;
+    $("#register").classList.toggle("chosen", register);
+    $("#login").classList.toggle("chosen", !register);
+    $("#welcome").textContent = register ? "Создать аккаунт" : "Вход в StreamForge";
+    $("#submit").textContent = register ? "Зарегистрироваться" : "Войти";
+    $("#password").autocomplete = register ? "new-password" : "current-password";
+    $("#repeat").hidden = !register;
+    $("#confirm").required = register;
+    $("#confirm").disabled = !register;
+    $("#problem").textContent = "";
+}
+
+$("#register").onclick = () => mode(true);
+$("#login").onclick = () => mode(false);
+$("#logout").onclick = async () => {
+    try {
+        await request("/api/logout", "POST");
+        location.reload();
+    } catch {
+        $("#connection").textContent = "Не удалось выйти";
+    }
+};
+
+function notice(message, success = false) {
+    $("#problem").classList.toggle("success", success);
+    $("#problem").textContent = message;
+}
+
+async function submitAccount(action) {
+    const password = $("#password").value;
+    const username = $("#name").value;
+    if (action === "register" && password !== $("#confirm").value) {
+        notice("Пароли не совпадают");
+        return;
+    }
+    const data = action === "verify" ? { token: verification, password } : { username, password };
+    if (action === "register") data.email = $("#email").value;
+    $("#submit").disabled = $("#resend").disabled = true;
+    try {
+        const response = await fetch("/api/" + action, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-StreamForge": "1" },
+            body: JSON.stringify(data),
+        });
+        if (response.ok) {
+            if (action === "login") {
+                location.reload();
+            } else if (action === "verify") {
+                location.replace("/?confirmed");
+            } else {
+                mode(false);
+                $("#resend").hidden = false;
+                $("#inbox").hidden = !localMail;
+                notice(
+                    localMail
+                        ? "Откройте Mailpit и перейдите по ссылке из письма. Ссылка действует 30 минут."
+                        : "Проверьте почту. Ссылка действует 30 минут.",
+                    true,
+                );
+            }
+            return;
+        }
+        if (response.status === 403) {
+            $("#resend").hidden = false;
+            $("#inbox").hidden = !localMail;
+        }
+        notice(
+            {
+                400: "Проверьте введённые данные",
+                401: "Неверное имя или пароль",
+                403: "Подтвердите почту перед входом",
+                409: "Имя или адрес уже заняты",
+                410: "Ссылка уже использована или устарела. Запросите новую на странице входа.",
+                429: "Повторите через минуту.",
+            }[response.status] || "Сервис недоступен",
+        );
+    } catch {
+        notice("Нет связи с сервером");
+    } finally {
+        $("#submit").disabled = $("#resend").disabled = false;
+    }
+}
+
+$("#auth").onsubmit = (event) => {
+    event.preventDefault();
+    submitAccount(verification ? "verify" : signup ? "register" : "login");
+};
+$("#resend").onclick = () => submitAccount("resend");
+
+window.addEventListener("hashchange", () => {
+    if (location.hash.startsWith("#verify=")) location.reload();
+});
+
+async function initialize() {
+    mode(false);
+    if (verification) {
+        $("#loginName").hidden = $("#name").disabled = $("#auth small").hidden = true;
+        $("#auth .switch").hidden = true;
+        $("#welcome").textContent = "Подтвердите почту";
+        $("#hint").textContent = "Введите пароль, заданный при регистрации";
+        $("#submit").textContent = "Подтвердить почту";
+        const back = element("a", "Вернуться ко входу");
+        back.href = "/";
+        $("#auth").append(back);
+        return;
+    }
+    if (location.search === "?confirmed") {
+        notice("Почта подтверждена. Войдите в аккаунт.", true);
+        history.replaceState(null, "", "/");
+    }
+    localMail = (await (await fetch("/api/config")).json()).localMail;
+    const response = await fetch("/api/me");
+    if (!response.ok) return;
+    const user = await response.json();
+    $("#username").textContent = "@" + user.username;
+    $("#gate").hidden = true;
+    $("main").hidden = $("#account").hidden = false;
+    section(false);
+    await refresh();
+    setInterval(refresh, 2000);
+}
+initialize().catch(() => {
+    $("#problem").textContent = "Нет связи с сервером";
+});
