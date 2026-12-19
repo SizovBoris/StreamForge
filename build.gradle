@@ -1,0 +1,33 @@
+plugins {
+    id 'application'
+}
+
+repositories {
+    mavenCentral()
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+}
+
+application {
+    mainClass = 'streamforge.Main'
+}
+
+dependencies {
+    implementation 'org.postgresql:postgresql:42.7.11'
+    implementation 'com.zaxxer:HikariCP:6.3.0'
+    implementation 'org.apache.kafka:kafka-clients:4.1.2'
+    implementation 'com.fasterxml.jackson.core:jackson-databind:2.21.2'
+    runtimeOnly 'org.slf4j:slf4j-simple:2.0.17'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.13.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+    useJUnitPlatform()
+    systemProperty 'integration', project.hasProperty('integration')
+    if (project.hasProperty('integration')) {
+        outputs.upToDateWhen { false }
+    }
+}

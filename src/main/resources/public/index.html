@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ru">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <link rel="icon" href="/icon.svg" />
+        <title>StreamForge · Видеотека</title>
+        <link rel="stylesheet" href="/style.css" />
+        <script defer src="/hls.min.js"></script>
+        <script defer src="/app.js"></script>
+    </head>
+    <body>
+        <header>
+            <nav>
+                <strong
+                    ><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+                        <rect width="34" height="34" rx="10" fill="#b5f673" />
+                        <path d="M10 8v18l15-9z" fill="#151714" />
+                        <path d="M20 8l7 4" stroke="#151714" stroke-width="2" /></svg
+                    >StreamForge</strong
+                >
+                <span id="connection">Подключение…</span>
+            </nav>
+        </header>
+        <main>
+            <div class="line">
+                <h1>Видеотека</h1>
+                <span id="summary"></span>
+            </div>
+            <button id="drop">
+                <svg
+                    width="32"
+                    height="32"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                >
+                    <path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />
+                </svg>
+                <b>Загрузить видео</b>
+                <span>Выберите или перетащите файл · MP4, WebM · до 512 МБ</span>
+            </button>
+            <input hidden type="file" id="file" accept="video/mp4,video/webm" />
+            <p id="message" role="status"></p>
+            <div class="line">
+                <section id="filters">
+                    <button class="active" data-filter="all">Все</button
+                    ><button data-filter="ready">Готовые</button
+                    ><button data-filter="pending">В работе</button
+                    ><button data-filter="failed">Ошибки</button>
+                </section>
+                <input id="search" type="search" placeholder="Поиск по названию" aria-label="Поиск" />
+            </div>
+            <div id="library"></div>
+        </main>
+        <dialog>
+            <div class="line">
+                <h2></h2>
+                <button id="close" aria-label="Закрыть">✕</button>
+            </div>
+            <video controls playsinline></video>
+            <div class="line">
+                <span id="detail"></span
+                ><select id="quality" aria-label="Качество"></select>
+            </div>
+            <h3>История обработки</h3>
+            <div id="history"></div>
+            <div class="line">
+                <button id="retry">Повторить</button><button id="remove">Удалить видео</button>
+            </div>
+        </dialog>
+    </body>
+</html>

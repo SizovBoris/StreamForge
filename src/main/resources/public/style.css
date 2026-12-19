@@ -1,0 +1,253 @@
+:root {
+    color-scheme: dark;
+    --green: #b5f673;
+    --panel: #1b1d21;
+    --edge: #303338;
+    --muted: #a1a5ad;
+}
+* {
+    box-sizing: border-box;
+}
+body {
+    margin: 0;
+    background: #111215;
+    color: #f5f6f7;
+    font:
+        15px/1.5 system-ui,
+        sans-serif;
+}
+header {
+    border-bottom: 1px solid var(--edge);
+}
+nav,
+main {
+    width: min(1060px, 91%);
+    margin: auto;
+}
+nav,
+.line,
+strong,
+#filters,
+.card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+nav,
+.line {
+    justify-content: space-between;
+}
+nav {
+    height: 76px;
+}
+strong {
+    font-size: 21px;
+    letter-spacing: -0.7px;
+}
+span,
+small,
+#history {
+    color: var(--muted);
+    font-size: 13px;
+}
+#connection.online:before {
+    content: "●";
+    color: var(--green);
+    margin-right: 8px;
+}
+main {
+    padding: 42px 0;
+}
+h1,
+h2,
+h3,
+p {
+    margin: 0;
+}
+h1 {
+    font-size: clamp(28px, 4vw, 40px);
+    letter-spacing: -1.6px;
+}
+button,
+input,
+select {
+    font: inherit;
+    color: inherit;
+    background: var(--panel);
+    border: 1px solid var(--edge);
+    border-radius: 10px;
+    padding: 9px 15px;
+}
+button {
+    cursor: pointer;
+    transition:
+        background 0.18s,
+        border-color 0.18s;
+}
+button:hover,
+#drop:hover,
+#drop.over {
+    border-color: var(--green);
+    background: #222820;
+}
+button:disabled {
+    opacity: 0.55;
+    cursor: wait;
+}
+#drop {
+    margin: 25px 0 14px;
+    display: grid;
+    place-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 32px 12px;
+    border: 1px dashed #51574e;
+    border-radius: 18px;
+    background: linear-gradient(115deg, #20261f, #191c1b);
+}
+#drop svg {
+    color: var(--green);
+    margin-bottom: 5px;
+}
+#drop b {
+    font-size: 18px;
+}
+#message {
+    color: #ffd49f;
+    margin-bottom: 28px;
+}
+#filters {
+    gap: 4px;
+    flex-wrap: wrap;
+}
+#filters button {
+    font-size: 14px;
+    background: none;
+    border: none;
+    color: #b9bcc2;
+}
+#filters .active,
+#retry {
+    background: var(--green);
+    color: #15200c;
+}
+#library {
+    margin-top: 22px;
+    display: grid;
+    gap: 10px;
+}
+.card {
+    width: 100%;
+    min-width: 0;
+    padding: 12px;
+    text-align: left;
+    gap: 20px;
+    border-radius: 15px;
+}
+.thumb {
+    width: 146px;
+    aspect-ratio: 16/9;
+    display: grid;
+    place-items: center;
+    background: #101114;
+    color: var(--green);
+    border-radius: 9px;
+    overflow: hidden;
+    flex-shrink: 0;
+}
+img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.meta {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+    flex: 1;
+}
+.meta b,
+h2 {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.badge {
+    padding: 5px 11px;
+    background: #303039;
+    color: #cbcbff;
+    border-radius: 20px;
+}
+.ready {
+    background: #253322;
+    color: var(--green);
+}
+.failed,
+#remove {
+    color: #ff9797;
+}
+.empty {
+    text-align: center;
+    color: var(--muted);
+    padding: 44px;
+}
+dialog {
+    background: #16181b;
+    color: inherit;
+    border: 1px solid var(--edge);
+    width: min(800px, 95vw);
+    padding: 22px;
+    border-radius: 20px;
+}
+dialog::backdrop {
+    background: #050609cc;
+    backdrop-filter: blur(5px);
+}
+video {
+    width: 100%;
+    max-height: 50vh;
+    background: black;
+    margin: 18px 0;
+}
+h3 {
+    margin: 24px 0 6px;
+    font-size: 15px;
+}
+#history {
+    max-height: 145px;
+    overflow: auto;
+    margin-bottom: 20px;
+}
+#history div {
+    padding: 4px 0;
+}
+@media (max-width: 680px) {
+    main {
+        padding-top: 24px;
+    }
+    .line {
+        flex-wrap: wrap;
+    }
+    #search {
+        width: 100%;
+    }
+    .card {
+        gap: 9px;
+        flex-wrap: wrap;
+    }
+    .thumb {
+        width: 95px;
+    }
+    .meta {
+        min-width: 115px;
+    }
+    #filters button {
+        padding: 7px 9px;
+    }
+    h2 {
+        max-width: 75%;
+    }
+    strong {
+        font-size: 17px;
+    }
+}
