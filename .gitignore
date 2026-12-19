@@ -16,3 +16,4 @@ out/
 .agents/
 .DS_Store
 /media/
+/.private/

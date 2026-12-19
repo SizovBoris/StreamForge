@@ -363,3 +363,46 @@ main .switch {
     margin-top: 14px;
     width: 100%;
 }
+#panel {
+    width: min(1060px, 91%);
+    margin: 32px auto;
+}
+#panelStatus {
+    color: var(--muted);
+}
+.panelRow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    background: var(--panel);
+    padding: 16px;
+    border-radius: 12px;
+    margin: 7px 0;
+}
+.panelRow div {
+    display: grid;
+    flex: 1;
+    overflow-wrap: anywhere;
+    min-width: 150px;
+}
+#auth #reveal {
+    display: flex;
+    align-items: center;
+    color: var(--muted);
+    font-size: 14px;
+}
+#auth #show {
+    width: auto;
+    accent-color: var(--green);
+}
+@media (max-width: 850px) {
+    nav {
+        height: auto;
+        flex-wrap: wrap;
+        padding: 16px 0;
+    }
+    #account {
+        flex-wrap: wrap;
+    }
+}

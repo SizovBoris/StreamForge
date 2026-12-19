@@ -8,7 +8,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
@@ -18,8 +17,6 @@ import streamforge.auth.Accounts;
 
 import java.security.Principal;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api")
@@ -31,26 +28,13 @@ public class AccountController {
     private int requests;
 
     public record Form(
-            @NotBlank @Pattern(regexp = "[A-Za-z0-9_]{3,32}") String username,
-            @NotBlank @Size(min = 12, max = 128) String password,
-            @Email @Size(max = 254) String email) {
-
-        String name() {
-            return username.toLowerCase(Locale.ROOT);
-        }
+            @Size(max = 64) @Pattern(regexp = "[^\\p{Cntrl}]*") String username,
+            @NotBlank @Size(min = 8, max = 128) String password,
+            @NotBlank @Email @Size(max = 254) String email) {
 
         @Override
         public String toString() {
             return "AccountForm";
-        }
-    }
-
-    public record Verification(@NotBlank @Pattern(regexp = "[A-Za-z0-9_-]{43}") String token,
-                               @NotBlank @Size(min = 12, max = 128) String password) {
-
-        @Override
-        public String toString() {
-            return "Verification";
         }
     }
 
@@ -72,28 +56,15 @@ public class AccountController {
     }
 
     @PostMapping("/register")
-    @ResponseStatus(HttpStatus.ACCEPTED)
-    public void register(@Valid @RequestBody Form form) {
+    @ResponseStatus(HttpStatus.CREATED)
+    public void register(@Valid @RequestBody Form form, HttpServletRequest request, HttpServletResponse response) {
 
         limit();
-        if (form.email() == null || !form.email().matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")) {
+        if (form.username() == null || form.username().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }
-        accounts.register(form.name(), form.email(), form.password());
-    }
-
-    @PostMapping("/resend")
-    @ResponseStatus(HttpStatus.ACCEPTED)
-    public void resend(@Valid @RequestBody Form form) {
-        limit();
-        accounts.resend(form.name(), form.password());
-    }
-
-    @PostMapping("/verify")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void verify(@Valid @RequestBody Verification form) {
-        limit();
-        accounts.verify(form.token(), form.password());
+        String id = accounts.register(form.username(), form.email(), form.password());
+        signIn(id, request, response);
     }
 
     @PostMapping("/login")
@@ -101,12 +72,16 @@ public class AccountController {
     public void login(@Valid @RequestBody Form form, HttpServletRequest request, HttpServletResponse response) {
 
         limit();
-        accounts.authenticate(form.name(), form.password(), true);
+        signIn(accounts.authenticate(form.email(), form.password()), request, response);
+    }
+
+    private void signIn(String id, HttpServletRequest request, HttpServletResponse response) {
+
         if (request.getSession(false) != null) {
             request.getSession().invalidate();
         }
         var context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(form.name(), null, List.of()));
+        context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(id, null, List.of()));
         sessions.saveContext(context, request, response);
     }
 
@@ -117,13 +92,8 @@ public class AccountController {
         SecurityContextHolder.clearContext();
     }
 
-    @GetMapping("/config")
-    public Map<String, Boolean> config(@Value("${spring.mail.host}") String host) {
-        return Map.of("localMail", host.equals("127.0.0.1"));
-    }
-
     @GetMapping("/me")
-    public Map<String, String> me(Principal principal) {
-        return Map.of("username", principal.getName());
+    public Accounts.Member me(Principal principal) {
+        return accounts.member(principal.getName());
     }
 }

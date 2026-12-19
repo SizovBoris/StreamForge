@@ -9,19 +9,6 @@ if [[ ! -e .env ]]; then
     printf 'DB_PASSWORD=%s\n' "$(openssl rand -hex 32)" > .env
 fi
 ./gradlew --quiet test installDist
-while IFS='=' read -r key value; do
-    case "$key" in
-        DB_PASSWORD|SMTP_HOST|SMTP_PORT|SMTP_USER|SMTP_PASSWORD|SMTP_FROM|APP_URL)
-            export "$key=$value" ;;
-    esac
-done < .env
-
-if [[ -z "${SMTP_HOST:-}" ]]; then
-    docker compose --profile local-mail up -d --wait
-    echo "Mailpit → http://127.0.0.1:18025"
-else
-    : "${SMTP_USER:?Missing SMTP_USER}" "${SMTP_PASSWORD:?Missing SMTP_PASSWORD}" "${SMTP_FROM:?Missing SMTP_FROM}"
-    export SMTP_SECURE=true SMTP_PORT="${SMTP_PORT:-587}"
-    docker compose up -d --wait
-fi
+docker compose up -d --wait
+export DB_PASSWORD="$(sed -n 's/^DB_PASSWORD=//p' .env)"
 exec build/install/streamforge/bin/streamforge

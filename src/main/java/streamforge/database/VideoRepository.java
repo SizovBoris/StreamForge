@@ -24,9 +24,11 @@ public class VideoRepository {
     public List<Map<String, Object>> list(String user) throws SQLException {
 
         return database.transaction(connection -> rows(connection, """
-                SELECT id, title, bytes, status, duration, qualities, author, created_at, shared_at,
+                SELECT id, title, bytes, status, duration, qualities, created_at, shared_at, restricted,
+                       (SELECT display_name FROM accounts WHERE username = author) AS author,
                        COALESCE(author = ?, false) AS mine, attempt, progress, error
-                FROM videos WHERE (status = 'READY' AND shared_at IS NOT NULL)
+                FROM videos WHERE (status = 'READY' AND shared_at IS NOT NULL AND NOT restricted
+                    AND NOT EXISTS (SELECT FROM accounts WHERE username = author AND blocked))
                     OR (author = ? AND status <> 'DELETED')
                 ORDER BY COALESCE(shared_at, created_at) DESC
                 """, user, user));
@@ -147,7 +149,7 @@ public class VideoRepository {
 
         return change("""
                 UPDATE videos SET title = ?, shared_at = now()
-                WHERE id = ? AND author = ? AND status = 'READY' AND shared_at IS NULL
+                WHERE id = ? AND author = ? AND status = 'READY' AND shared_at IS NULL AND NOT restricted
                 """, title, id, user);
     }
 
@@ -163,7 +165,8 @@ public class VideoRepository {
 
         return database.transaction(connection -> !rows(connection, """
                 SELECT id FROM videos WHERE id = ? AND status = 'READY'
-                    AND (author = ? OR shared_at IS NOT NULL)
+                    AND (author = ? OR (shared_at IS NOT NULL AND NOT restricted
+                        AND NOT EXISTS (SELECT FROM accounts WHERE username = author AND blocked)))
                 """, id, user).isEmpty());
     }
 

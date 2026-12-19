@@ -1,5 +1,9 @@
 package streamforge.web;
 
+import streamforge.auth.Accounts;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.AuthorityUtils;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -32,20 +36,21 @@ public class Security {
     }
 
     @Bean
-    SecurityFilterChain chain(HttpSecurity http, HttpSessionSecurityContextRepository sessions) throws Exception {
+    SecurityFilterChain chain(Accounts accounts, HttpSecurity http, HttpSessionSecurityContextRepository sessions) throws Exception {
 
         return http.securityContext(context -> context.securityContextRepository(sessions))
                 .requestCache(cache -> cache.disable())
                 .logout(logout -> logout.disable())
                 .csrf(csrf -> csrf.disable())
-                .addFilterBefore(new OriginFilter(), UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new OriginFilter(accounts), UsernamePasswordAuthenticationFilter.class)
                 .headers(headers -> headers.contentSecurityPolicy(policy -> policy.policyDirectives(
                         "default-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; " +
                         "frame-ancestors 'none'; base-uri 'none'; object-src 'none'")))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/", "/index.html", "/style.css", "/app.js", "/icon.svg",
-                                "/hls.min.js", "/api/register", "/api/login", "/api/resend",
-                                "/api/verify", "/api/config", "/error").permitAll()
+                                "/hls.min.js", "/api/register", "/api/login", "/error").permitAll()
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/mod/**").hasAnyRole("ADMIN", "MODERATOR")
                         .anyRequest().authenticated())
                 .exceptionHandling(errors -> errors.authenticationEntryPoint(
                         (request, response, exception) -> response.setStatus(401)))
@@ -54,6 +59,12 @@ public class Security {
 
     // Same-origin API only. Cross-origin forms cannot attach the mandatory custom header.
     private static class OriginFilter extends OncePerRequestFilter {
+
+        private final Accounts accounts;
+
+        OriginFilter(Accounts accounts) {
+            this.accounts = accounts;
+        }
 
         @Override
         protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
@@ -68,12 +79,28 @@ public class Security {
                 return;
             }
 
-            if (request.getRequestURI().matches("/api/(register|login|verify|resend)") &&
+            if (request.getRequestURI().matches("/api/(register|login)") &&
                     (request.getContentLengthLong() < 0 || request.getContentLengthLong() > 4096)) {
                 response.setStatus(413);
                 return;
             }
             response.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+            var authentication = SecurityContextHolder.getContext().getAuthentication();
+            if (authentication != null) {
+                var member = accounts.member(authentication.getName());
+                if (member == null || member.blocked()) {
+                    SecurityContextHolder.clearContext();
+                    if (request.getSession(false) != null) {
+                        request.getSession().invalidate();
+                    }
+                }
+                else {
+                    var context = SecurityContextHolder.createEmptyContext();
+                    context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
+                            member.id(), null, AuthorityUtils.createAuthorityList("ROLE_" + member.role())));
+                    SecurityContextHolder.setContext(context);
+                }
+            }
             chain.doFilter(request, response);
         }
     }

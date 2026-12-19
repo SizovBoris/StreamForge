@@ -5,7 +5,6 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
 import org.springframework.context.annotation.Bean;
-import org.springframework.scheduling.annotation.EnableScheduling;
 import streamforge.database.VideoRepository;
 import streamforge.events.VideoQueue;
 import streamforge.media.MediaStore;
@@ -15,7 +14,6 @@ import java.io.IOException;
 import java.nio.file.Path;
 
 @SpringBootApplication(exclude = UserDetailsServiceAutoConfiguration.class)
-@EnableScheduling
 public class Main {
 
     @FunctionalInterface

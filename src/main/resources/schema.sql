@@ -37,31 +37,26 @@ CREATE TABLE IF NOT EXISTS accounts (
     username varchar(32) PRIMARY KEY,
     encoded_password text NOT NULL,
     email varchar(254) NOT NULL,
-    verified_at timestamptz,
     created_at timestamptz NOT NULL DEFAULT now()
 );
 
--- Local preview installs used separate hash and salt columns.
-ALTER TABLE accounts ADD COLUMN IF NOT EXISTS encoded_password text;
-DO $$
-BEGIN
-    IF EXISTS (SELECT FROM information_schema.columns WHERE table_name = 'accounts' AND column_name = 'salt') THEN
-        ALTER TABLE accounts ALTER COLUMN salt DROP NOT NULL;
-        ALTER TABLE accounts ALTER COLUMN password_hash DROP NOT NULL;
-    END IF;
-END $$;
+-- Keep the existing foreign key as an internal identifier across upgrades.
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS display_name varchar(64);
+UPDATE accounts SET display_name = username WHERE display_name IS NULL;
+ALTER TABLE accounts ALTER COLUMN display_name SET NOT NULL;
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'USER'
+    CHECK (role IN ('USER', 'MODERATOR', 'ADMIN'));
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS blocked boolean NOT NULL DEFAULT false;
+CREATE UNIQUE INDEX IF NOT EXISTS account_email ON accounts(lower(email));
 ALTER TABLE videos ADD COLUMN IF NOT EXISTS author varchar(32) REFERENCES accounts;
 CREATE INDEX IF NOT EXISTS video_author ON videos(author, created_at DESC);
 ALTER TABLE videos ADD COLUMN IF NOT EXISTS shared_at timestamptz;
+ALTER TABLE videos ADD COLUMN IF NOT EXISTS restricted boolean NOT NULL DEFAULT false;
 
-ALTER TABLE accounts ADD COLUMN IF NOT EXISTS email varchar(254);
-ALTER TABLE accounts ADD COLUMN IF NOT EXISTS verified_at timestamptz;
-CREATE UNIQUE INDEX IF NOT EXISTS account_email ON accounts(lower(email));
-CREATE TABLE IF NOT EXISTS confirmations (
-    username varchar(32) PRIMARY KEY REFERENCES accounts ON DELETE CASCADE,
-    token_hash bytea UNIQUE,
-    expires_at timestamptz,
-    requested_at timestamptz NOT NULL DEFAULT now(),
-    next_send timestamptz DEFAULT now(),
-    attempts integer NOT NULL DEFAULT 0
+CREATE TABLE IF NOT EXISTS moderation_log (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    actor varchar(32) NOT NULL REFERENCES accounts,
+    action text NOT NULL,
+    target text NOT NULL,
+    recorded_at timestamptz NOT NULL DEFAULT now()
 );

@@ -7,7 +7,6 @@ import org.junit.jupiter.api.BeforeEach;
 
 import java.util.UUID;
 import java.util.Map;
-import java.util.regex.Pattern;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 import java.net.URI;
@@ -53,41 +52,25 @@ class ApiTest {
 
     private String register() throws Exception {
 
-        assertTrue(mapper.readTree(send(anonymous("/api/config")).body()).get("localMail").asBoolean(),
-                "Integration tests require local Mailpit");
-        String name = "it_" + UUID.randomUUID().toString().substring(0, 20).replace("-", "");
-        String email = name + "@example.test";
-        String password = UUID.randomUUID().toString();
-        var credentials = Map.of("username", name, "password", password);
-        assertEquals(202, account("register", Map.of(
-                "username", name, "password", password, "email", email)).statusCode());
-        assertEquals(403, account("login", credentials).statusCode());
-        assertEquals(429, account("resend", credentials).statusCode());
-        var proof = Map.of("token", confirmation(email), "password", password);
-        assertEquals(204, account("verify", proof).statusCode());
-        assertEquals(410, account("verify", proof).statusCode());
-        var response = account("login", credentials);
+        String email = "it_" + UUID.randomUUID() + "@example.test";
+        String password = UUID.randomUUID().toString().substring(0, 8);
+        var form = Map.of("username", "Одинаковое имя", "password", password, "email", email);
+        assertEquals(201, account("register", form).statusCode());
+        assertEquals(409, account("register", Map.of(
+                "username", "Другой", "password", password, "email", email.toUpperCase())).statusCode());
+        assertEquals(401, account("login", Map.of("email", email, "password", password + "x")).statusCode());
+        var response = account("login", Map.of("email", email.toUpperCase(), "password", password));
         assertEquals(204, response.statusCode());
         return response.headers().firstValue("Set-Cookie").orElseThrow().split(";")[0];
     }
 
-    private String confirmation(String email) throws Exception {
+    @Test
+    void rejectsShortPasswordsAndUnauthorizedModeration() throws Exception {
 
-        String base = "http://127.0.0.1:18025/api/v1/";
-        for (int i = 0; i < 40; i++) {
-            var results = send(HttpRequest.newBuilder(URI.create(base + "search?query=to:" + email)));
-            var messages = mapper.readTree(results.body()).path("messages");
-            if (!messages.isEmpty()) {
-                URI message = URI.create(base + "message/" + messages.get(0).get("ID").asText());
-                var content = mapper.readTree(send(HttpRequest.newBuilder(message)).body());
-                var match = Pattern.compile("#verify=([A-Za-z0-9_-]{43})").matcher(content.path("Text").asText());
-                assertTrue(match.find());
-                send(HttpRequest.newBuilder(message).DELETE());
-                return match.group(1);
-            }
-            Thread.sleep(500);
-        }
-        throw new AssertionError("Confirmation email not received");
+        assertEquals(400, account("register", Map.of("username", "Test", "password", "1234567",
+                "email", "short@example.test")).statusCode());
+        assertEquals(403, send(request("/api/mod/users")).statusCode());
+        assertEquals(403, send(request("/api/admin/log")).statusCode());
     }
 
     private HttpRequest.Builder request(String path) {

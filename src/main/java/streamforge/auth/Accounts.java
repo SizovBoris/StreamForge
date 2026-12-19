@@ -4,13 +4,19 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Locale;
+import java.util.UUID;
 
 @Service
 public class Accounts {
+
+    public enum Role {
+        USER, MODERATOR, ADMIN
+    }
+
+    public record Member(String id, String username, Role role, boolean blocked) {}
 
     private final JdbcTemplate jdbc;
     private final PasswordEncoder passwords;
@@ -20,66 +26,45 @@ public class Accounts {
 
         this.jdbc = jdbc;
         this.passwords = passwords;
-        this.dummy = passwords.encode("unavailable");
+        this.dummy = passwords.encode(UUID.randomUUID().toString());
     }
 
-    @Transactional
-    public void register(String username, String email, String password) {
+    public String register(String username, String email, String password) {
 
+        String id = UUID.randomUUID().toString().replace("-", "");
         int count = jdbc.update("""
-                INSERT INTO accounts(username, email, encoded_password)
-                VALUES (?, ?, ?) ON CONFLICT DO NOTHING
-                """, username, email.toLowerCase(Locale.ROOT), passwords.encode(password));
+                INSERT INTO accounts(username, display_name, email, encoded_password)
+                VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING
+                """, id, username.strip(), email.toLowerCase(Locale.ROOT), passwords.encode(password));
         if (count == 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT);
         }
-        jdbc.update("INSERT INTO confirmations(username) VALUES (?)", username);
+        return id;
     }
 
-    public void authenticate(String username, String password, boolean requireVerified) {
+    public String authenticate(String email, String password) {
 
         var rows = jdbc.queryForList("""
-                SELECT encoded_password, verified_at FROM accounts
-                WHERE username = ? AND encoded_password IS NOT NULL
-                """, username);
+                SELECT username, encoded_password, blocked FROM accounts
+                WHERE lower(email) = ? AND encoded_password IS NOT NULL
+                """, email.toLowerCase(Locale.ROOT));
 
         String hash = rows.isEmpty() ? dummy : (String) rows.getFirst().get("encoded_password");
         if (!passwords.matches(password, hash) || rows.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
         }
-        if (requireVerified && rows.getFirst().get("verified_at") == null) {
+        if (Boolean.TRUE.equals(rows.getFirst().get("blocked"))) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
+        return (String) rows.getFirst().get("username");
     }
 
-    public void resend(String username, String password) {
+    public Member member(String id) {
 
-        authenticate(username, password, false);
-        int count = jdbc.update("""
-                UPDATE confirmations SET requested_at = now(), next_send = now(), attempts = 0
-                WHERE username = ? AND requested_at < now() - interval '60 seconds'
-                """, username);
-        if (count == 0) {
-            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS);
-        }
-    }
-
-    @Transactional
-    public void verify(String token, String password) {
-
-        var users = jdbc.queryForList("""
-                SELECT username FROM confirmations WHERE token_hash = ? AND expires_at > now()
-                """, String.class, ConfirmationMail.digest(token));
-        if (users.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.GONE);
-        }
-
-        String username = users.getFirst();
-        authenticate(username, password, false);
-        if (jdbc.update("DELETE FROM confirmations WHERE token_hash = ? AND expires_at > now()",
-                ConfirmationMail.digest(token)) != 1) {
-            throw new ResponseStatusException(HttpStatus.GONE);
-        }
-        jdbc.update("UPDATE accounts SET verified_at = now() WHERE username = ?", username);
+        var rows = jdbc.query("""
+                SELECT username, display_name, role, blocked FROM accounts WHERE username = ?
+                """, (row, index) -> new Member(row.getString(1), row.getString(2),
+                Role.valueOf(row.getString(3)), row.getBoolean(4)), id);
+        return rows.isEmpty() ? null : rows.getFirst();
     }
 }
